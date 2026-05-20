@@ -502,18 +502,45 @@
 
 <div class="toast" id="toast"></div>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  query,
+  orderBy,
+  onSnapshot,
+  serverTimestamp,
+  Timestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCMe3QNC7l1LXL45CnVYgwqoxTARS0kRgE",
+  authDomain: "laura-felipe-calpe.firebaseapp.com",
+  projectId: "laura-felipe-calpe",
+  storageBucket: "laura-felipe-calpe.firebasestorage.app",
+  messagingSenderId: "988271855513",
+  appId: "1:988271855513:web:ca24c85d0c2717fa563508"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const commentsRef = collection(db, "comments");
+
 const T = {
   en: {
     bio: "International business and cross-cultural management professional with experience in academic leadership, negotiation, and strategic adaptation for executive profiles. Fluent in four languages, I thrive in global environments where strong relationships and international vision drive growth.",
     titleA: "Leave your", titleB: "impression",
     lblName: "Name", lblCompany: "Company", lblMessage: "Message",
     phName: "Your name", phCompany: "Your organization", phMessage: "Write your comment...",
-    btnSubmit: "Send comment",
+    btnSubmit: "Send comment", btnSending: "Sending...",
     comments: "comments", comment: "comment",
     empty: "No comments yet. Be the first to share.",
+    loading: "Loading comments...",
     sent: "Thank you. Your message has been recorded.",
     missing: "Please complete all fields.",
+    error: "Could not send your comment. Please try again.",
     prev: "Previous", next: "Next"
   },
   es: {
@@ -521,11 +548,13 @@ const T = {
     titleA: "Deja tu", titleB: "impresión",
     lblName: "Nombre", lblCompany: "Empresa", lblMessage: "Comentario",
     phName: "Tu nombre", phCompany: "Tu organización", phMessage: "Escribe tu comentario...",
-    btnSubmit: "Enviar comentario",
+    btnSubmit: "Enviar comentario", btnSending: "Enviando...",
     comments: "comentarios", comment: "comentario",
     empty: "Aún no hay comentarios.",
+    loading: "Cargando comentarios...",
     sent: "Gracias. Tu mensaje ha quedado registrado.",
     missing: "Por favor, completa todos los campos.",
+    error: "No se ha podido enviar tu comentario. Inténtalo de nuevo.",
     prev: "Anterior", next: "Siguiente"
   }
 };
@@ -533,46 +562,8 @@ const T = {
 let lang = 'en';
 let page = 1;
 const PER_PAGE = 10;
-
-const DAY = 86400000;
-const HOUR = 3600000;
-const comments = [
-  { name: 'Marco Bianchi', company: 'Olivetti Export Srl', message: 'Una professionista eccezionale. Laura ha gestito la nostra trattativa con il distributore di Milano con una sensibilità culturale che raramente si trova. Consiglio vivamente.', ts: Date.now() - HOUR * 6 },
-  { name: 'Sophie Dubois', company: 'Maison Lavande Provence', message: "Working with Laura on our Spanish market entry was a turning point. Her ability to read between the lines in negotiations is rare. She doesn't just translate — she interprets intent.", ts: Date.now() - DAY * 2 },
-  { name: 'João Almeida', company: 'Vinhos do Douro Lda.', message: 'Encontro raro de profissionalismo e calor humano. A Laura entende o mercado ibérico como poucos. Voltaremos a colaborar com certeza.', ts: Date.now() - DAY * 5 },
-  { name: 'Carmen Ruiz', company: 'Cerámica Levantina S.A.', message: 'Conocí a Laura en una feria en Frankfurt y desde entonces ha sido pieza clave en nuestra expansión al mercado DACH. Su dominio del alemán y su lectura cultural marcan la diferencia.', ts: Date.now() - DAY * 9 },
-  { name: 'James Whitfield', company: 'Whitfield & Partners Trading', message: 'A pleasure to work with. Laura combines strategic thinking with genuine curiosity about her counterparts — exactly what export work requires.', ts: Date.now() - DAY * 14 },
-  { name: 'Andrea Lorenzon', company: 'Gruppo Adriatico Foods', message: 'Laura ci ha aperto le porte del mercato spagnolo con discrezione ed efficacia. Analisi di mercato accurate, follow-up impeccabile.', ts: Date.now() - DAY * 21 },
-  { name: 'Núria Garcia', company: 'Tèxtils Empordà', message: "Vam contactar amb la Laura per a una missió comercial al sud de França. Domini absolut del context, paciència infinita amb els nostres clients i resultats concrets.", ts: Date.now() - DAY * 28 },
-  { name: 'Henrik Eriksson', company: 'Nordic Trade Bridge AB', message: 'Refreshing to work with someone who understands that international business is, above all, about people. Laura brings clarity to complex cross-cultural conversations.', ts: Date.now() - DAY * 35 },
-  { name: 'Isabel Moreno', company: 'Aceites Sierra de Cazorla', message: 'Profesional, cercana y con una visión estratégica que se nota desde la primera reunión. Nos ha ayudado a posicionar nuestro AOVE en tres mercados europeos.', ts: Date.now() - DAY * 45 },
-  { name: 'Thomas Berger', company: 'Berger Industriebedarf GmbH', message: "Laura's multilingual fluency is impressive, but what truly sets her apart is her composure in difficult negotiations. She listens before she speaks — and when she speaks, it counts.", ts: Date.now() - DAY * 60 },
-  { name: 'Beatrice Conti', company: 'Conti Marmi Carrara', message: 'Abbiamo affidato a Laura la presentazione dei nostri marmi a una delegazione spagnola. Eleganza, precisione e una conoscenza del settore sorprendente.', ts: Date.now() - DAY * 68 },
-  { name: 'Pierre Lefèvre', company: "Côte d'Azur Wines", message: "Nous avons rencontré Laura lors d'un salon à Barcelone. Depuis, elle est devenue une interlocutrice de confiance pour nos exportations vers la péninsule ibérique.", ts: Date.now() - DAY * 75 },
-  { name: 'Ricardo Pinheiro', company: 'Pinheiro Indústrias Alimentares', message: 'Trabalhar com a Laura é trabalhar com tranquilidade. Domina os processos, antecipa-se aos problemas e tem uma capacidade de comunicação invulgar.', ts: Date.now() - DAY * 82 },
-  { name: 'Alejandro Vega', company: 'Bodegas Vega del Júcar', message: 'Laura representa exactamente el perfil que necesitan las bodegas familiares para internacionalizarse sin perder identidad.', ts: Date.now() - DAY * 90 },
-  { name: 'Klaus Hartmann', company: 'Hartmann Logistik GmbH', message: "A reliable counterpart for our Mediterranean operations. Laura's German is excellent and her understanding of logistics challenges is solid.", ts: Date.now() - DAY * 98 },
-  { name: 'Giulia Romano', company: 'Romano Design Studio', message: "Laura ha gestito la nostra collaborazione con un brand di Madrid con grande professionalità. Affidabile, puntuale, e con un'intelligenza relazionale notevole.", ts: Date.now() - DAY * 105 },
-  { name: 'Antoine Mercier', company: 'Mercier Cosmétiques', message: 'Une rencontre déterminante pour notre développement en Espagne. Laura sait écouter, conseiller et négocier — un équilibre rare.', ts: Date.now() - DAY * 112 },
-  { name: 'Mariana Costa', company: 'Costa Têxteis Porto', message: 'Excelente comunicação em quatro idiomas, mas sobretudo excelente leitura de pessoas. A Laura tem o perfil ideal para o comércio internacional.', ts: Date.now() - DAY * 120 },
-  { name: 'David Hernández', company: 'Hernández Frutos Secos', message: 'Buscábamos a alguien que entendiera tanto a nuestros compradores alemanes como nuestra forma de trabajar. Laura es ese puente.', ts: Date.now() - DAY * 130 },
-  { name: 'Emma Sundberg', company: 'Sundberg Imports Sweden', message: 'Laura made our first venture into the Spanish market remarkably smooth. Patient, knowledgeable, and always prepared.', ts: Date.now() - DAY * 140 },
-  { name: 'Federico Marini', company: "Marini Vetri d'Arte", message: "La nostra esperienza con Laura è stata impeccabile dall'inizio alla fine. Una professionista che porta valore reale a ogni conversazione.", ts: Date.now() - DAY * 150 },
-  { name: 'Élise Rousseau', company: 'Rousseau Mode Lyon', message: 'Laura nous accompagne depuis deux saisons sur le marché espagnol. Sa rigueur et sa finesse culturelle font toute la différence.', ts: Date.now() - DAY * 160 },
-  { name: 'Pedro Silva', company: 'Silva Cortiças Algarve', message: 'A Laura tem aquela qualidade difícil de explicar: faz com que cada cliente se sinta o mais importante.', ts: Date.now() - DAY * 170 },
-  { name: 'Lucía Santos', company: 'Santos Conservas Galicia', message: 'Hemos exportado a Italia con Laura como intermediaria y la experiencia ha sido inmejorable. Detalle, seguimiento y resultados.', ts: Date.now() - DAY * 180 },
-  { name: 'Ingrid Müller', company: 'Müller Gewürze Hamburg', message: 'Sehr angenehme Zusammenarbeit. Laura versteht es, kulturelle Brücken zu bauen, ohne dabei den geschäftlichen Fokus zu verlieren.', ts: Date.now() - DAY * 195 },
-  { name: 'Lorenzo Rizzo', company: 'Rizzo Calzature Veneto', message: 'Laura ha rappresentato il nostro brand a Madrid con grande dignità. Comunicativa, preparata, sempre un passo avanti.', ts: Date.now() - DAY * 210 },
-  { name: 'Charlotte Bernard', company: 'Atelier Bernard Paris', message: 'Une vraie pépite. Laura comprend les nuances du luxe et de la diplomatie commerciale comme peu de personnes de sa génération.', ts: Date.now() - DAY * 225 },
-  { name: 'Tiago Ferreira', company: 'Ferreira Mobiliário', message: 'Trabalhámos juntos numa feira em Milão e a Laura geriu três idiomas em simultâneo sem perder o fio condutor. Impressionante.', ts: Date.now() - DAY * 240 },
-  { name: 'Rosa Martínez', company: 'Martínez Calzado Elche', message: 'Después de años trabajando con consultores de exportación, encontrar a Laura ha sido un alivio. Profesional, accesible y muy capaz.', ts: Date.now() - DAY * 255 },
-  { name: 'Magnus Lindberg', company: 'Lindberg Nordic Foods', message: 'Laura helped us navigate cultural expectations we did not even know existed. Her cross-cultural intuition is her superpower.', ts: Date.now() - DAY * 270 },
-  { name: 'Valentina Russo', company: 'Russo Editoria', message: 'Una collaborazione preziosa per il nostro ingresso nel mercato editoriale spagnolo. Laura legge i contesti come pochi.', ts: Date.now() - DAY * 290 },
-  { name: 'Hugo Petit', company: 'Petit Pâtisserie Bordeaux', message: 'Grâce à Laura, notre première participation à un salon à Valence a été un succès. Préparation impeccable et présence rassurante.', ts: Date.now() - DAY * 310 },
-  { name: 'Catarina Sousa', company: 'Sousa Azulejos Coimbra', message: 'A Laura traz uma serenidade rara às negociações. Recomendamos a qualquer empresa que valorize relações comerciais duradouras.', ts: Date.now() - DAY * 330 },
-  { name: 'Javier Ortega', company: 'Ortega Maquinaria Agrícola', message: 'Nos ha acompañado en ferias en Hannover y Bolonia. Su versatilidad lingüística y su capacidad de trato son un activo enorme.', ts: Date.now() - DAY * 355 },
-  { name: 'Helena Vogel', company: 'Vogel Pharma Austria', message: "Laura's discretion and professionalism made her the ideal partner for sensitive cross-border conversations.", ts: Date.now() - DAY * 380 }
-];
+let comments = [];
+let isLoading = true;
 
 function esc(s) {
   const d = document.createElement('div');
@@ -581,7 +572,8 @@ function esc(s) {
 }
 
 function formatDate(ts) {
-  return new Date(ts).toLocaleDateString(lang === 'es' ? 'es-ES' : 'en-GB', {
+  const date = ts instanceof Date ? ts : new Date(ts);
+  return date.toLocaleDateString(lang === 'es' ? 'es-ES' : 'en-GB', {
     day: 'numeric', month: 'long', year: 'numeric'
   });
 }
@@ -625,9 +617,14 @@ function buildPager(totalPages) {
 
 function renderComments() {
   const box = document.getElementById('comments');
-  const total = comments.length;
   const t = T[lang];
 
+  if (isLoading) {
+    box.innerHTML = `<div class="empty">${t.loading}</div>`;
+    return;
+  }
+
+  const total = comments.length;
   if (total === 0) {
     box.innerHTML = `<div class="empty">${t.empty}</div>`;
     return;
@@ -659,7 +656,6 @@ function renderComments() {
     `).join('')}
   `;
 
-  // Wire pager buttons
   box.querySelectorAll('.pager button').forEach(btn => {
     btn.addEventListener('mousedown', e => e.preventDefault());
     btn.addEventListener('click', () => {
@@ -681,6 +677,30 @@ function showToast(msg) {
   setTimeout(() => t.classList.remove('show'), 3000);
 }
 
+// Escuchar comentarios en tiempo real desde Firestore
+const q = query(commentsRef, orderBy('createdAt', 'desc'));
+onSnapshot(q, snapshot => {
+  comments = snapshot.docs.map(doc => {
+    const data = doc.data();
+    // createdAt puede ser null brevemente (justo después de insertar) por serverTimestamp pendiente
+    const ts = data.createdAt instanceof Timestamp ? data.createdAt.toDate().getTime() : Date.now();
+    return {
+      id: doc.id,
+      name: data.name || '',
+      company: data.company || '',
+      message: data.message || '',
+      ts
+    };
+  });
+  isLoading = false;
+  renderComments();
+}, err => {
+  console.error('Firestore error:', err);
+  isLoading = false;
+  comments = [];
+  renderComments();
+});
+
 document.querySelectorAll('.lang-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     lang = btn.dataset.lang;
@@ -688,31 +708,46 @@ document.querySelectorAll('.lang-btn').forEach(btn => {
   });
 });
 
-document.getElementById('submit-btn').addEventListener('click', () => {
+document.getElementById('submit-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('submit-btn');
+  const btnLabel = btn.querySelector('span');
   const n = document.getElementById('name-input');
   const c = document.getElementById('company-input');
   const m = document.getElementById('message-input');
   const t = T[lang];
 
-  if (!n.value.trim() || !c.value.trim() || !m.value.trim()) {
+  const name = n.value.trim();
+  const company = c.value.trim();
+  const message = m.value.trim();
+
+  if (!name || !company || !message) {
     showToast(t.missing);
     return;
   }
 
-  // Mientras no haya backend, solo añadimos al array local (no persiste al recargar)
-  comments.push({
-    name: n.value.trim(),
-    company: c.value.trim(),
-    message: m.value.trim(),
-    ts: Date.now()
-  });
-  n.value = c.value = m.value = '';
-  page = 1;
-  renderComments();
-  showToast(t.sent);
+  btn.disabled = true;
+  const originalLabel = btnLabel.textContent;
+  btnLabel.textContent = t.btnSending;
+
+  try {
+    await addDoc(commentsRef, {
+      name,
+      company,
+      message,
+      createdAt: serverTimestamp()
+    });
+    n.value = c.value = m.value = '';
+    page = 1;
+    showToast(t.sent);
+  } catch (err) {
+    console.error('Send failed:', err);
+    showToast(t.error);
+  } finally {
+    btn.disabled = false;
+    btnLabel.textContent = originalLabel;
+  }
 });
 
-// INIT
 applyLanguage();
 </script>
 </body>
