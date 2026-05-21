@@ -73,7 +73,7 @@
   .lang-btn {
     background: transparent;
     border: none;
-    padding: 0.35rem 0.95rem;
+    padding: 0.35rem 0.8rem;
     font-family: 'Inter Tight', sans-serif;
     font-size: 0.72rem;
     font-weight: 500;
@@ -458,6 +458,7 @@
   <div class="lang-switch">
     <button class="lang-btn" data-lang="es">ES</button>
     <button class="lang-btn active" data-lang="en">EN</button>
+    <button class="lang-btn" data-lang="fr">FR</button>
   </div>
 </nav>
 
@@ -556,6 +557,20 @@ const T = {
     missing: "Por favor, completa todos los campos.",
     error: "No se ha podido enviar tu comentario. Inténtalo de nuevo.",
     prev: "Anterior", next: "Siguiente"
+  },
+  fr: {
+    bio: "Professionnel du business international et du management interculturel avec de l'expérience en leadership académique, négociation et adaptation stratégique pour profils exécutifs. Parlant couramment quatre langues, je m'épanouis dans les environnements mondiaux où des relations solides et une vision internationale stimulent la croissance.",
+    titleA: "Laissez votre", titleB: "impression",
+    lblName: "Nom", lblCompany: "Entreprise", lblMessage: "Message",
+    phName: "Votre nom", phCompany: "Votre organisation", phMessage: "Écrivez votre commentaire...",
+    btnSubmit: "Envoyer le commentaire", btnSending: "Envoi en cours...",
+    comments: "commentaires", comment: "commentaire",
+    empty: "Aucun commentaire pour le moment.",
+    loading: "Chargement des commentaires...",
+    sent: "Merci. Votre message a bien été enregistré.",
+    missing: "Veuillez remplir tous les champs.",
+    error: "Impossible d'envoyer votre commentaire. Veuillez réessayer.",
+    prev: "Précédent", next: "Suivant"
   }
 };
 
@@ -565,6 +580,40 @@ const PER_PAGE = 10;
 let comments = [];
 let isLoading = true;
 
+const SUPPORTED_LANGS = ['en', 'es', 'fr'];
+const DEFAULT_LANG = 'en';
+
+// Determinar idioma inicial: 1) parámetro ?lang= de la URL, 2) idioma del navegador, 3) inglés por defecto
+function detectInitialLanguage() {
+  // 1. ¿Hay ?lang=xx en la URL?
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlLang = (urlParams.get('lang') || '').toLowerCase();
+  if (SUPPORTED_LANGS.includes(urlLang)) return urlLang;
+
+  // 2. ¿Qué idioma usa el navegador del visitante?
+  const navLangs = navigator.languages || [navigator.language || ''];
+  for (const raw of navLangs) {
+    const code = raw.toLowerCase().split('-')[0]; // 'fr-FR' -> 'fr'
+    if (SUPPORTED_LANGS.includes(code)) return code;
+  }
+
+  // 3. Por defecto
+  return DEFAULT_LANG;
+}
+
+// Actualizar la URL con el idioma actual (sin recargar la página)
+function updateUrlLanguage(newLang) {
+  const url = new URL(window.location.href);
+  if (newLang === DEFAULT_LANG) {
+    // Para inglés (default) limpiamos el parámetro: la URL queda más bonita
+    url.searchParams.delete('lang');
+  } else {
+    url.searchParams.set('lang', newLang);
+  }
+  // replaceState para no llenar el historial de navegación con cada cambio
+  window.history.replaceState({}, '', url.toString());
+}
+
 function esc(s) {
   const d = document.createElement('div');
   d.textContent = s;
@@ -573,7 +622,8 @@ function esc(s) {
 
 function formatDate(ts) {
   const date = ts instanceof Date ? ts : new Date(ts);
-  return date.toLocaleDateString(lang === 'es' ? 'es-ES' : 'en-GB', {
+  const locales = { es: 'es-ES', en: 'en-GB', fr: 'fr-FR' };
+  return date.toLocaleDateString(locales[lang] || 'en-GB', {
     day: 'numeric', month: 'long', year: 'numeric'
   });
 }
@@ -704,6 +754,7 @@ onSnapshot(q, snapshot => {
 document.querySelectorAll('.lang-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     lang = btn.dataset.lang;
+    updateUrlLanguage(lang);
     applyLanguage();
   });
 });
@@ -748,6 +799,7 @@ document.getElementById('submit-btn').addEventListener('click', async () => {
   }
 });
 
+lang = detectInitialLanguage();
 applyLanguage();
 </script>
 </body>
